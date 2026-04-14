@@ -1,10 +1,9 @@
 import { useRef, useState, useEffect } from "react";
-import type { DrawCoordinates, IncomingMessage } from "./types";
+import type { DrawCoordinates } from "./types";
 
 
 const App = () => {
-  const [coordinates, setCoordinates] = useState<DrawCoordinates[]>([]);
-  const [messageText, setMessageText] = useState("");
+  const [messageCoordinate, setMessageCoordinate] = useState<DrawCoordinates>({x: 0, y: 0});
   const ws = useRef<WebSocket | null>(null);
 
   const getMouseLocation = (canvas: HTMLCanvasElement, event: React.MouseEvent) => {
@@ -36,16 +35,15 @@ const App = () => {
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
     const { x, y } = getMouseLocation(canvas, e);
-    setCoordinates(prevState => ([...prevState, {x, y}]));
+    setMessageCoordinate({x, y});
 
-    if (!ws.current) return;
-
-    ws.current.send(
-      JSON.stringify({
-        type: "SEND_MESSAGE",
-        payload: messageText,
-      }),
-    );
+    if (ws.current) {
+      ws.current.send(
+        JSON.stringify(
+          {...messageCoordinate},
+        ),
+      );
+    }
 
     ctx.lineTo(x, y);
     ctx.stroke();
@@ -55,29 +53,19 @@ const App = () => {
     setIsDrawing(false);
   };
 
-  const sendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!ws.current) return;
-
-    ws.current.send(
-      JSON.stringify({
-        type: "SEND_MESSAGE",
-        payload: messageText,
-      }),
-    );
-  };
-
   useEffect(() => {
     ws.current = new WebSocket("ws://localhost:8008/chat");
     ws.current.onclose = () => console.log("ws closed");
 
-    ws.current.onmessage = (event) => {
-      const decodedMessage = JSON.parse(event.data) as IncomingMessage;
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext("2d")!;
 
-      if (decodedMessage.type === "NEW_MESSAGE") {
-        setCoordinates((messages) => [...messages, decodedMessage.payload]);
-      }
+    ws.current.onmessage = (event) => {
+      const decodedMessage = JSON.parse(event.data) as DrawCoordinates;
+      const { x, y } = decodedMessage;
+      console.log(decodedMessage);
+      ctx.lineTo(x, y);
+      ctx.stroke();
     };
 
     return () => {

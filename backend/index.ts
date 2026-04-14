@@ -12,34 +12,29 @@ const { app } = wsInstance;
 app.use(cors());
 
 interface comingMessage {
-    type: "SEND_MESSAGE" | "SET_USERNAME";
-    payload: string;
+    x: string;
+    y: string;
 }
 
 const connectedClients: WebSocket[] = [];
-
-
 
 app.ws("/chat", (ws, req) => {
   console.log("User connected");
 
   connectedClients.push(ws);
 
-  let username = 'Anonymous';
   ws.on("message", (message) => {
     const commingMes = JSON.parse(message.toString()) as comingMessage;
+    console.log(commingMes);
 
     try {
-        if (commingMes.type === "SET_USERNAME") {
-          username = commingMes.payload;
-          console.log(commingMes);
-        } else if (commingMes.type === "SEND_MESSAGE") {
-          console.log(commingMes);
+        if (commingMes) {
+          console.log(commingMes)
           connectedClients.forEach((client) => {
             client.send(
               JSON.stringify({
-                type: "SEND_MESSAGE",
-                payload: `${username} - ${commingMes.payload}`,
+                x: commingMes.x,
+                y: commingMes.y
               }),
             );
           });
@@ -52,9 +47,7 @@ app.ws("/chat", (ws, req) => {
 
   ws.on("close", () => {
     const user = connectedClients.indexOf(ws);
-
     connectedClients.splice(user, 1);
-
     console.log("User disconnected");
   });
 });
