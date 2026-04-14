@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import type { DrawCoordinates } from "./types";
+import type { DrawCoordinates, IncomingMessage } from "./types";
 
 
 const App = () => {
@@ -25,6 +25,10 @@ const App = () => {
     const ctx = canvas.getContext("2d")!;
     const { x, y } = getMouseLocation(canvas, e);
 
+    if (ws.current) {
+      ws.current.send(JSON.stringify({ type: "MOUSE_DOWN", payload: {x, y} }));
+    }
+
     ctx.beginPath();
     ctx.moveTo(x, y);
   };
@@ -39,9 +43,7 @@ const App = () => {
 
     if (ws.current) {
       ws.current.send(
-        JSON.stringify(
-          {...messageCoordinate},
-        ),
+        JSON.stringify({ type: "DROW", payload: {x, y} }),
       );
     }
 
@@ -50,6 +52,11 @@ const App = () => {
   };
 
   const handleMouseUp = () => {
+    if (ws.current) {
+      ws.current.send(
+        JSON.stringify({ type: "UP", payload: messageCoordinate }),
+      );
+    }
     setIsDrawing(false);
   };
 
@@ -61,11 +68,19 @@ const App = () => {
     const ctx = canvas.getContext("2d")!;
 
     ws.current.onmessage = (event) => {
-      const decodedMessage = JSON.parse(event.data) as DrawCoordinates;
-      const { x, y } = decodedMessage;
-      console.log(decodedMessage);
-      ctx.lineTo(x, y);
-      ctx.stroke();
+      const decodedMessage = JSON.parse(event.data) as IncomingMessage;
+      const { type, payload } = decodedMessage;
+      const { x, y } = payload;
+      if (type === "MOUSE_DOWN") {
+        setIsDrawing(true);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+      } else if (type === "DROW") {
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      } else if (type === "UP") {
+        setIsDrawing(false);
+      }
     };
 
     return () => {

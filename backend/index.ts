@@ -12,33 +12,33 @@ const { app } = wsInstance;
 app.use(cors());
 
 interface comingMessage {
-    x: string;
-    y: string;
+    type: "MOUSE_DOWN" | "DROW" | "UP"
+    payload: {x: string, y: string}
 }
 
 const connectedClients: WebSocket[] = [];
+const drowings: comingMessage[] = [];
+
 
 app.ws("/chat", (ws, req) => {
   console.log("User connected");
 
   connectedClients.push(ws);
 
+  drowings.forEach(drowMess => {
+    ws.send(JSON.stringify(drowMess))
+  });
+
   ws.on("message", (message) => {
     const commingMes = JSON.parse(message.toString()) as comingMessage;
-    console.log(commingMes);
 
     try {
-        if (commingMes) {
-          console.log(commingMes)
-          connectedClients.forEach((client) => {
-            client.send(
-              JSON.stringify({
-                x: commingMes.x,
-                y: commingMes.y
-              }),
-            );
-          });
-        }
+      if (commingMes) {
+        connectedClients.forEach((client) => {
+          client.send(JSON.stringify(commingMes));
+        });
+        drowings.push(commingMes);
+      }
     } catch(err) {
         ws.send(JSON.stringify({'error': 'Invalid message'}));
     }
